@@ -43,7 +43,7 @@ h2{font-size:22px}
 .panel:not(.round){max-width:820px;margin-left:auto;margin-right:auto}
 .bar{max-width:820px;margin-left:auto;margin-right:auto}.wrap:has(.round) .bar{max-width:none}
 .sub{max-width:64ch}
-.fine{margin-top:10px;font-size:12.5px;color:var(--muted);line-height:1.45;max-width:64ch}.agree{display:flex;gap:10px;align-items:center;margin-top:16px;font-weight:700;cursor:pointer}.agree input{width:20px;height:20px;flex:none}
+.fine{margin:0;font-size:12px;color:var(--muted);line-height:1.4}.agree{display:flex;gap:10px;align-items:center;margin-top:10px;font-weight:700;cursor:pointer}.agree input[type=checkbox]{width:20px!important;height:20px!important;min-height:0!important;padding:0!important;margin:0!important;flex:none!important;box-shadow:none!important}.fbp.wpop{text-align:left;position:relative;background:linear-gradient(#FFFDF6,#FFF1CC)}.wpip{display:block;width:104px;height:104px;margin:-4px auto 0}.wpop h2{text-align:center;font-family:Fredoka,Nunito,sans-serif;font-size:1.6em;margin:4px 0 6px}.wlead{text-align:center;margin:0 auto 12px;max-width:44ch;font-size:1.05em}.wsteps{list-style:none;padding:0;margin:0 0 14px;display:grid;gap:8px}.wsteps li{display:flex;gap:10px;align-items:center;background:#E6F6FF;border:2px solid var(--line);border-radius:14px;padding:9px 12px}.wsteps li span{font-size:1.5em;flex:none}.wfoot{border-top:2px dashed #CBB98A;padding-top:10px}.wov{animation:wfade .25s ease}.wpop{animation:wpopin .35s cubic-bezier(.2,1.4,.4,1)}@keyframes wfade{from{opacity:0}}@keyframes wpopin{from{transform:scale(.85);opacity:0}}@media (prefers-reduced-motion:reduce){.wov,.wpop{animation:none}}@media (max-width:520px){.wpip{width:72px;height:72px}.wpop h2{font-size:1.3em}.wlead{font-size:.98em;margin-bottom:10px}.wsteps{gap:6px;margin-bottom:10px}.wsteps li{padding:7px 10px;font-size:.95em}.wsteps li span{font-size:1.25em}.fbp.wpop{padding:14px}}
 /* home hero: the sea first */
 .panel.home{padding:0;overflow:hidden}
 .hero{display:block;width:100%;height:auto;border-bottom:3px solid var(--line);background:#8FD8FF}
@@ -553,30 +553,40 @@ const LEVELS=['Pre-med','M1','M2','M3','M4','Resident','Attending','Other health
 /* only two keys are kept on the device: the consent answer and the training level */
 const RS={on:()=>RESEARCH,asked:()=>store.get('research:consent',null)!==null,consent:()=>RESEARCH&&store.get('research:consent',null)===true,level:()=>store.get('research:level',null)};
 function researchCard(next,again){
-  /* his layout, Dec 4, 2026: game explanation, a short research note under it, and one "I agree to the terms" box at the end.
-     Agreeing is required to play and counts as research consent; anyone can turn research off later under How scoring works (again=true). */
+  /* his layout, Dec 4, 2026: the home screen stays behind a welcome popup (warm greeting, lively how-to), then a one-line research note
+     in small print and one "I agree to the terms" box. Agreeing is required to play and counts as research consent; research can be
+     turned off any time under How scoring works (again=true opens just that toggle). */
   const cur=store.get('research:consent',null);
-  const note='<p class="fine">Wide Net uses anonymous game data (answers, scores, training level) for research on how people build differentials. Only a random player ID is used, never your name, username or email. Research is for players 18 or older; anyone under 18, or anyone who prefers not to take part, can turn it off any time under How scoring works.</p>';
-  const save=yes=>{store.set('research:anon',!store.get('sess',null));store.set('research:at',Date.now());store.set('research:consent',yes);
-    if(yes&&!again)levelCard(next);else{if(!yes){try{localStorage.removeItem('widenet:research:level')}catch(e){}}next()}};
+  const note='<p class="fine">Anonymous game data (no names or emails) is used for research on how people build differentials. Players 18+ only; turn it off any time under How scoring works.</p>';
+  const save=yes=>{store.set('research:anon',!store.get('sess',null));store.set('research:at',Date.now());store.set('research:consent',yes);if(!yes){try{localStorage.removeItem('widenet:research:level')}catch(e){}}};
   if(again){
     app.innerHTML=`<section class="panel"><h2>Research</h2>${note}
      <label class="agree"><input type="checkbox" id="rsOk"${cur===true?' checked':''}><span>Use my anonymous game data for research</span></label>
      <div class="cta"><button class="btn" id="rsGo">Save</button></div></section>`;
-    $('#rsGo').onclick=()=>save($('#rsOk').checked);return}
-  app.innerHTML=`<section class="panel"><h2>Welcome aboard</h2>
-   <p class="sub">Each round gives you a complaint and two minutes. Type every cause you can think of. Rare finds and can't-miss diagnoses score more.</p>
-   ${note}
-   <label class="agree"><input type="checkbox" id="rsOk"><span>I agree to the terms</span></label>
-   <div class="cta"><button class="btn" id="rsGo" disabled style="opacity:.5">Let's fish</button></div></section>`;
-  const ok=$('#rsOk'),go=$('#rsGo');ok.onchange=()=>{go.disabled=!ok.checked;go.style.opacity=ok.checked?'':'.5'};
-  go.onclick=()=>{if(ok.checked)save(true)}}
-function levelCard(next){
-  app.innerHTML=`<section class="panel"><h2>One more question</h2><p class="sub">What is your training level? This is optional.</p>
-   <div class="fbk" id="lv" style="margin-top:12px">${LEVELS.map(l=>`<button data-l="${esc(l)}"${RS.level()===l?' class="on"':''}>${esc(l)}</button>`).join('')}</div>
-   <div class="cta"><button class="btn ghost" id="lvSkip">Skip</button></div></section>`;
-  app.querySelectorAll('#lv button').forEach(b=>b.onclick=()=>{store.set('research:level',b.dataset.l);next()});
-  $('#lvSkip').onclick=next}
+    $('#rsGo').onclick=()=>{save($('#rsOk').checked);next()};return}
+  home();
+  const d=document.createElement('div');d.className='fbov wov';
+  d.innerHTML=`<div class="fbp wpop" role="dialog" aria-modal="true" aria-labelledby="wT">
+   <svg class="wpip" viewBox="-17 -16 34 34" aria-hidden="true"><g class="bobh">${pipSVG(0,'happy')}</g></svg>
+   <h2 id="wT">Ahoy! Welcome to Wide Net</h2>
+   <p class="wlead">I'm Captain Pip. Every round, a patient walks in with one complaint, and you've got two minutes to cast the widest net you can.</p>
+   <ul class="wsteps">
+    <li><span>🎣</span><div><b>Type every cause</b> you can think of. Each one you land swims into the net.</div></li>
+    <li><span>🐠</span><div><b>Rare finds score big</b>, and a <b>gold shark</b> means you caught a can't-miss diagnosis.</div></li>
+    <li><span>🌊</span><div><b>Three rounds per set</b>, with new sets every Monday, Wednesday and Friday.</div></li>
+   </ul>
+   <div class="wfoot">${note}
+    <label class="agree"><input type="checkbox" id="rsOk"><span>I agree to the terms</span></label>
+    <div class="cta"><button class="btn" id="rsGo" disabled style="opacity:.5">Let's fish</button></div></div></div>`;
+  document.body.appendChild(d);
+  const ok=d.querySelector('#rsOk'),go=d.querySelector('#rsGo');ok.onchange=()=>{go.disabled=!ok.checked;go.style.opacity=ok.checked?'':'.5'};
+  go.onclick=()=>{if(!ok.checked)return;save(true);
+    /* training level, optional, in the same popup */
+    d.querySelector('.fbp').innerHTML=`<h2>One more question</h2><p class="sub">What is your training level? This is optional.</p>
+     <div class="fbk" id="lv" style="margin-top:12px">${LEVELS.map(l=>`<button data-l="${esc(l)}">${esc(l)}</button>`).join('')}</div>
+     <div class="cta"><button class="btn ghost" id="lvSkip">Skip</button></div>`;
+    const done=()=>{d.remove();if(next!==home)next()};
+    d.querySelectorAll('#lv button').forEach(x=>x.onclick=()=>{store.set('research:level',x.dataset.l);done()});d.querySelector('#lvSkip').onclick=done}}
 /* the extra fields, only ever added when consent is true */
 /* solo or group, asked on the cast button of every round for consenting players (his ask, Dec 3, 2026: ALG groups play together and would skew solo data); answer kept 4 hours so a resumed set still carries it */
 const groupNow=()=>{const x=store.get('research:group',null);return x&&Date.now()-x.t<4*3600e3?x.g:null};
