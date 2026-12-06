@@ -557,10 +557,10 @@ const LEVELS=['Pre-med','M1','M2','M3','M4','Resident','Attending','Other health
 const RS={on:()=>RESEARCH,asked:()=>store.get('research:consent',null)!==null,consent:()=>RESEARCH&&store.get('research:consent',null)===true,level:()=>store.get('research:level',null)};
 function researchCard(next,again){
   /* his layout, Dec 4, 2026: the home screen stays behind a welcome popup (warm greeting, lively how-to), then a one-line research note
-     in small print and one "I'm okay with my anonymous data being used for research" box. Agreeing is required to play and counts as research consent; research can be
+     in small print. Since Dec 5: a required "Sounds good, I understand" box plus an optional research box that is the consent; research can be
      turned off any time under How scoring works (again=true opens just that toggle). */
   const cur=store.get('research:consent',null);
-  const note='<p class="fine">Anonymous game data (no names or emails) is used for research on how people build differentials. Players 18+ only; turn it off any time under How scoring works.</p>';
+  const note='<p class="fine">If you tick the research box, your anonymous game data (no names or emails) may be used for research on how people build differentials. Players 18+ only; change it any time under How scoring works.</p>';
   const save=yes=>{store.set('research:anon',!store.get('sess',null));store.set('research:at',Date.now());store.set('research:consent',yes);if(!yes){try{localStorage.removeItem('widenet:research:level')}catch(e){}}};
   if(again){
     app.innerHTML=`<section class="panel"><h2>Research</h2>${note}
@@ -579,11 +579,13 @@ function researchCard(next,again){
     <li><span>🌊</span><div><b>Three rounds per set</b>, with new sets every Monday, Wednesday and Friday.</div></li>
    </ul>
    <div class="wfoot">${note}
-    <label class="agree"><input type="checkbox" id="rsOk"><span>I'm okay with my anonymous data being used for research</span></label>
+    <label class="agree"><input type="checkbox" id="wOk"><span>Sounds good, I understand</span></label>
+    <label class="agree"><input type="checkbox" id="rsOk"><span>Anonymous results may be used for research (optional)</span></label>
     <div class="cta"><button class="btn" id="rsGo" disabled style="opacity:.5">Let's fish</button></div></div></div>`;
   document.body.appendChild(d);
-  const ok=d.querySelector('#rsOk'),go=d.querySelector('#rsGo');ok.onchange=()=>{go.disabled=!ok.checked;go.style.opacity=ok.checked?'':'.5'};
-  go.onclick=()=>{if(!ok.checked)return;save(true);
+  /* his change, Dec 5, 2026: two boxes. "Sounds good, I understand" is the only one needed to fish; the research box is optional and is the consent */
+  const ok=d.querySelector('#wOk'),rs=d.querySelector('#rsOk'),go=d.querySelector('#rsGo');ok.onchange=()=>{go.disabled=!ok.checked;go.style.opacity=ok.checked?'':'.5'};
+  go.onclick=()=>{if(!ok.checked)return;save(rs.checked);if(!rs.checked){d.remove();if(next!==home)next();return}
     /* training level, optional, in the same popup */
     d.querySelector('.fbp').innerHTML=`<h2>One more question</h2><p class="sub">What is your training level? This is optional.</p>
      <div class="fbk" id="lv" style="margin-top:12px">${LEVELS.map(l=>`<button data-l="${esc(l)}">${esc(l)}</button>`).join('')}</div>
