@@ -646,6 +646,8 @@ function toast(t){const d=document.createElement('div');d.className='toast';d.te
 const now=new Date(), _dd=Math.round((new Date(now.getFullYear(),now.getMonth(),now.getDate())-new Date(2026,10,30))/864e5), _wk=Math.floor(_dd/7)+1, _dw=((_dd%7)+7)%7,
   DSLOT=_dw<2?0:_dw<4?1:2, DAYN=_wk<=1?1:2+(_wk-2)*3+DSLOT, WK='w'+DAYN, SBDAY=1000+DAYN,
   NEXTDROP=_wk<=1?'Monday':['Wednesday','Friday','Monday'][DSLOT];
+/* his call, Dec 6, 2026: nothing is playable before launch, Monday Dec 7 (set 2); set 1 was the testers' week */
+const PRELAUNCH=DAYN<2;
 const weekSet=w=>SCHED[(w-1)%SCHED.length].map(id=>DATA.find(d=>d.id===id)).filter(Boolean);
 /* complaints a player may study: past weeks, plus this set once it is finished, so nobody can read ahead */
 const released=()=>{const ids=new Set();for(let w=Math.max(1,DAYN-SCHED.length+1);w<DAYN;w++)SCHED[(w-1)%SCHED.length].forEach(i=>ids.add(i));if(store.get('daily:'+WK,null))SCHED[(DAYN-1)%SCHED.length].forEach(i=>ids.add(i));Object.keys(store.get('log',{})).forEach(i=>ids.add(i));return DATA.filter(d=>ids.has(d.id))};
@@ -770,15 +772,15 @@ function home(){
      <g transform="translate(300 96) scale(1.6)"><g class="bobh"><g transform="translate(0 -2) scale(1.25)">${bt[2]}</g><g transform="translate(${off} -15) scale(1.3)">${pipSVG(0)}</g></g></g>
     </svg>
     <div class="homein">
-    <div class="k">Set ${DAYN}: three rounds, two minutes each. New sets drop Monday, Wednesday and Friday.</div>
+    <div class="k">${PRELAUNCH?'Three rounds, two minutes each. New sets drop Monday, Wednesday and Friday.':`Set ${DAYN}: three rounds, two minutes each. New sets drop Monday, Wednesday and Friday.`}</div>
     <h1 style="margin-top:4px">Cast a wide net</h1>
     <p class="sub">A complaint appears. Type every cause you can think of before the clock runs out. Rare causes reel in more points, gold sharks are can't-miss diagnoses that could kill the patient if you skip them, and every class of disease you touch adds to your haul. Afterward you see the whole differential, organized the way it is taught.</p>
-    <div class="cta">${done?`<button class="btn big" id="seeDaily">This set's result</button>`:`<button class="btn big" id="daily">Play this set's three</button>`}</div>${done?`<p class="sub" style="font-weight:700">You've fished this set. The next one opens ${NEXTDROP}.</p>`:''}
-    <div class="cta sec">${practicePool().length?'<button class="btn ghost small" id="practice">Practice</button>':''}${released().length?'<button class="btn ghost small" id="study">Study past maps</button>':''}<button class="btn ghost small" id="clog">⚓ Captain's log</button><button class="btn ghost small" id="logb">Logbook</button><button class="btn ghost small" id="how">How scoring works</button></div>
+    ${PRELAUNCH?`<div class="cta"><button class="btn big" disabled style="opacity:.6;cursor:default">Opens Monday, December 7</button></div><p class="sub" style="font-weight:700">The first set goes live Monday at midnight. Come back then and start fishing!</p>`:`<div class="cta">${done?`<button class="btn big" id="seeDaily">This set's result</button>`:`<button class="btn big" id="daily">Play this set's three</button>`}</div>${done?`<p class="sub" style="font-weight:700">You've fished this set. The next one opens ${NEXTDROP}.</p>`:''}`}
+    <div class="cta sec">${!PRELAUNCH&&practicePool().length?'<button class="btn ghost small" id="practice">Practice</button>':''}${!PRELAUNCH&&released().length?'<button class="btn ghost small" id="study">Study past maps</button>':''}<button class="btn ghost small" id="clog">⚓ Captain's log</button><button class="btn ghost small" id="logb">Logbook</button><button class="btn ghost small" id="how">How scoring works</button></div>
     ${(()=>{const c=career();return c.played?ladderHTML(c,true):''})()}<p class="statline">${st.played?`<b>${st.played}</b> ${st.played===1?'set':'sets'} played, <b>${st.streak}</b>-set streak${st.streak>1?' 🔥':''}, best set <b>${st.best}</b> points. `:''}<b>${logN}</b> species in your logbook, fishing from a ${esc(bt[1].toLowerCase())}.</p>
     </div>
   </section>`;
-  if(done){$('#seeDaily').onclick=()=>summary(done)}else $('#daily').onclick=startDaily;
+  if(PRELAUNCH){}else if(done){$('#seeDaily').onclick=()=>summary(done)}else $('#daily').onclick=startDaily;
   if($('#practice'))$('#practice').onclick=()=>pick('practice');if($('#study'))$('#study').onclick=()=>pick('study');$('#logb').onclick=logbook;$('#how').onclick=how;$('#clog').onclick=captainsLog;
 }
 function logbook(){const log=store.get('log',{});const items=released().sort((a,b)=>a.complaint.localeCompare(b.complaint));
@@ -830,7 +832,7 @@ function study(cx){
   ${legend()}<div class="map" id="map">${mapHTML(R)}</div></section>`;
   wireMap();$('#back').onclick=()=>pick('study');$('#all').onclick=()=>$('#map').classList.toggle('showall');
 }
-function startDaily(){if(RS.on()&&!RS.asked())return researchCard(startDaily);let list=SETORDER(DAYN,weekSet(DAYN));const run=store.get('run:'+WK,null);
+function startDaily(){if(PRELAUNCH)return home();if(RS.on()&&!RS.asked())return researchCard(startDaily);let list=SETORDER(DAYN,weekSet(DAYN));const run=store.get('run:'+WK,null);
   if(run&&run.results&&run.results.length>=list.length){G={list,practice:false,i:list.length-1,results:run.results,peak:run.peak||0};finalizeRun();summary(store.get('daily:'+WK));return}
   if(run&&run.results&&run.results.length){const done=run.results.map(r=>r.id);if(done.some((id,i)=>list[i]&&list[i].id!==id)){const rest=list.filter(c=>!done.includes(c.id));list=done.map(id=>DATA.find(d=>d.id===id)).filter(Boolean).concat(rest)}}
   if(run&&run.results&&run.results.length&&run.results.length<list.length){G={list,practice:false,i:run.results.length,results:run.results,peak:rankOf(run.results.reduce((a,r)=>a+r.score.total,0))};toast('Picking up where you left off');dive(round);return}
