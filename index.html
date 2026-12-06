@@ -1122,10 +1122,14 @@ function authBox(mode,after){
    ${mode!=='forgot'?`<label class="k" for="auU" style="display:block;margin-top:10px">${mode==='up'?'Username (3 to 20 letters, numbers or _)':'Username or email'}</label><input id="auU" autocomplete="username" maxlength="${mode==='up'?20:120}" autocapitalize="off" spellcheck="false">`:''}
    ${mode!=='in'?`<label class="k" for="auE" style="display:block;margin-top:10px">Email</label><input id="auE" type="email" autocomplete="email" maxlength="120">`:''}
    ${mode!=='forgot'?`<label class="k" for="auP" style="display:block;margin-top:10px">Password (8+ characters)</label><input id="auP" type="password" autocomplete="${mode==='up'?'new-password':'current-password'}" maxlength="72">`:''}
+   ${mode==='up'?`<label class="k" for="auP2" style="display:block;margin-top:10px">Type the password again</label><input id="auP2" type="password" autocomplete="new-password" maxlength="72">`:''}
+   ${mode!=='forgot'?`<label class="agree" style="font-weight:600;margin-top:8px"><input type="checkbox" id="auShow"><span>Show password</span></label>`:''}
    <p class="fberr" id="auX" hidden></p>
    <div class="cta"><button class="btn gold" id="auGo" type="button">${mode==='up'?'Create account':mode==='in'?'Sign in':'Send reset link'}</button><button class="btn ghost" id="auC" type="button">Not now</button></div>
    ${mode==='in'?'<p class="k" style="margin-top:8px"><a href="#" id="auF">Forgot your password?</a></p>':''}</div>`;
     d.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;draw()});
+    /* his ask, Dec 5, 2026: type the password twice on sign-up, with a way to see it before submitting */
+    const sh=d.querySelector('#auShow');if(sh)sh.onchange=()=>d.querySelectorAll('#auP,#auP2').forEach(i=>i.type=sh.checked?'text':'password');
     const F=d.querySelector('#auF');if(F)F.onclick=e=>{e.preventDefault();mode='forgot';draw()};
     d.querySelector('#auC').onclick=()=>d.remove();
     const err=m=>{const x=d.querySelector('#auX');x.hidden=false;x.textContent=m};
@@ -1133,7 +1137,7 @@ function authBox(mode,after){
     d.querySelectorAll('input').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter')go.click()}));
     go.onclick=async()=>{const u=v('#auU').toLowerCase(),e=v('#auE'),p=(d.querySelector('#auP')||{value:''}).value;go.disabled=true;
       try{
-        if(mode==='up'){if(!/^[a-z0-9_]{3,20}$/.test(u))throw new Error('Username: 3 to 20 letters, numbers or underscores.');if(!/^\S+@\S+\.\S+$/.test(e))throw new Error('Enter a real email, in case you forget your password.');if(p.length<8)throw new Error('Password needs at least 8 characters.');
+        if(mode==='up'){if(!/^[a-z0-9_]{3,20}$/.test(u))throw new Error('Username: 3 to 20 letters, numbers or underscores.');if(!/^\S+@\S+\.\S+$/.test(e))throw new Error('Enter a real email, in case you forget your password.');if(p.length<8)throw new Error('Password needs at least 8 characters.');if(p!==(d.querySelector('#auP2')||{value:''}).value)throw new Error('The two passwords don\'t match.');
           const free=await sb('rpc/username_free',{p_username:u},'return=representation');if(free===false)throw new Error('That username is taken. Try another.');
           const j=await authFetch(SB+'/auth/v1/signup',{method:'POST',headers:{apikey:SBK,'Content-Type':'application/json'},body:JSON.stringify({email:e,password:p,data:{username:u,pid:pid()}})});
           if(!j.access_token){d.remove();toast('Almost there: check your email for a link to confirm the account, then sign in.');return}
@@ -1148,9 +1152,9 @@ function authBox(mode,after){
   draw();document.body.appendChild(d);d.onclick=e=>{if(e.target===d)d.remove()};d.addEventListener('keydown',e=>{if(e.key==='Escape')d.remove()});setTimeout(()=>{const f=d.querySelector('input');if(f)f.focus()},50)}
 /* a password-reset link lands here with a one-time session in the URL hash */
 function recoveryCheck(){const h=new URLSearchParams(location.hash.slice(1));if(h.get('type')!=='recovery'||!h.get('access_token'))return;
-  const tok=h.get('access_token');history.replaceState(null,'',location.pathname);const d=document.createElement('div');d.className='fbov';
-  d.innerHTML=`<div class="fbp" role="dialog" aria-modal="true"><h2>Choose a new password</h2><label class="k" for="npP" style="display:block;margin-top:10px">New password (8+ characters)</label><input id="npP" type="password" autocomplete="new-password" maxlength="72"><p class="fberr" id="npX" hidden></p><div class="cta"><button class="btn gold" id="npGo">Save password</button></div></div>`;
-  document.body.appendChild(d);d.querySelector('#npGo').onclick=async()=>{const p=d.querySelector('#npP').value;const x=d.querySelector('#npX');if(p.length<8){x.hidden=false;x.textContent='At least 8 characters.';return}
+  const tok=h.get('access_token');history.replaceState(null,'',location.pathname);const d=document.createElement('div');d.className='fbov';d.style.zIndex=70;/* above the welcome popup on a browser that never opened the game */
+  d.innerHTML=`<div class="fbp" role="dialog" aria-modal="true"><h2>Choose a new password</h2><label class="k" for="npP" style="display:block;margin-top:10px">New password (8+ characters)</label><input id="npP" type="password" autocomplete="new-password" maxlength="72"><label class="k" for="npP2" style="display:block;margin-top:10px">Type it again</label><input id="npP2" type="password" autocomplete="new-password" maxlength="72"><label class="agree" style="font-weight:600;margin-top:8px"><input type="checkbox" id="npShow"><span>Show password</span></label><p class="fberr" id="npX" hidden></p><div class="cta"><button class="btn gold" id="npGo">Save password</button></div></div>`;
+  document.body.appendChild(d);const nsh=d.querySelector('#npShow');nsh.onchange=()=>d.querySelectorAll('#npP,#npP2').forEach(i=>i.type=nsh.checked?'text':'password');d.querySelector('#npGo').onclick=async()=>{const p=d.querySelector('#npP').value;const x=d.querySelector('#npX');if(p.length<8){x.hidden=false;x.textContent='At least 8 characters.';return}if(p!==d.querySelector('#npP2').value){x.hidden=false;x.textContent='The two passwords don\'t match.';return}
     try{await authFetch(SB+'/auth/v1/user',{method:'PUT',headers:{apikey:SBK,Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify({password:p})});
       saveSess({access_token:tok,refresh_token:h.get('refresh_token'),expires_in:+h.get('expires_in')||3600},'');await pullState();d.remove();acctChip();toast('Password saved. You are signed in.');home()}catch(e){x.hidden=false;x.textContent=e.message}}}
 
