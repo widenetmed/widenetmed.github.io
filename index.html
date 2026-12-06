@@ -585,7 +585,7 @@ function researchCard(next,again){
   document.body.appendChild(d);
   /* his change, Dec 5, 2026: two boxes. "Sounds good, I understand" is the only one needed to fish; the research box is optional and is the consent */
   const ok=d.querySelector('#wOk'),rs=d.querySelector('#rsOk'),go=d.querySelector('#rsGo');ok.onchange=()=>{go.disabled=!ok.checked;go.style.opacity=ok.checked?'':'.5'};
-  go.onclick=()=>{if(!ok.checked)return;save(rs.checked);if(!rs.checked){d.remove();if(next!==home)next();return}
+  go.onclick=()=>{if(!ok.checked)return;save(rs.checked);ev('welcome',{detail:{research:rs.checked}});if(!rs.checked){d.remove();if(next!==home)next();return}
     /* training level, optional, in the same popup */
     d.querySelector('.fbp').innerHTML=`<h2>One more question</h2><p class="sub">What is your training level? This is optional.</p>
      <div class="fbk" id="lv" style="margin-top:12px">${LEVELS.map(l=>`<button data-l="${esc(l)}">${esc(l)}</button>`).join('')}</div>
@@ -599,11 +599,23 @@ function researchFields(R){return {research_consent:true,group_play:groupNow(),t
 /* shared scores and feedback (Supabase project wide-net; the publishable key only allows adding rows and reading totals) */
 const SB='https://cxooszmbqabouhlgtmmk.supabase.co',SBK='sb_publishable_rrvOvF_953x8g--mlIEYIw_dlRi9BUE';
 function pid(){let p=store.get('pid',null);if(!p){p=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,()=>(Math.random()*16|0).toString(16));store.set('pid',p)}return p}
+/* usage log (his ask, Dec 6, 2026: "collect as much data as possible"): one anonymous row per event in table events.
+   Random player id + per-load visit id, device type, referring site, ?src= tag; no names, emails or cookies. Insert-only, 400 per player a day. */
+const EV_RET=(()=>{try{return !!localStorage.getItem('widenet:pid')}catch(e){return false}})();
+const EV_VISIT=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Math.random()).slice(2);
+const EV_T0=Date.now();
+const EV_DEV=/iPad|Tablet/i.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)?'tablet':/Mobi|Android|iPhone/i.test(navigator.userAgent)?'phone':'computer';
+const EV_REF=(()=>{try{const r=document.referrer&&new URL(document.referrer);return r&&r.host!==location.host?r.host.slice(0,120):null}catch(e){return null}})();
+const EV_SRC=(()=>{const q=new URLSearchParams(location.search);return (q.get('src')||q.get('utm_source')||'').slice(0,60)||null})();
+function ev(kind,o){o=o||{};if(DEV&&!/[?&]ev=1\b/.test(QS))return;try{const row={player:pid(),visit:EV_VISIT,kind,set_no:typeof DAYN!=='undefined'?DAYN:null,complaint:o.complaint||null,detail:o.detail||null,device:EV_DEV,ref:EV_REF,src:EV_SRC,signed_in:!!store.get('sess',null),research_consent:RS.consent(),return_visitor:EV_RET};
+  fetch(SB+'/rest/v1/events',{method:'POST',keepalive:true,headers:{apikey:SBK,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(row)}).catch(()=>{})}catch(e){}}
+let EV_LEFT=false;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&!EV_LEFT){EV_LEFT=true;ev('leave',{detail:{secs:Math.round((Date.now()-EV_T0)/1000)}})}});
 async function sb(path,body,prefer){const r=await fetch(SB+'/rest/v1/'+path,{method:'POST',headers:{apikey:SBK,'Content-Type':'application/json',Prefer:prefer||'return=minimal'},body:JSON.stringify(body)});if(!r.ok)throw new Error('HTTP '+r.status);const t=await r.text();return t?JSON.parse(t):null}
 async function compareRound(cx,R,total,practice){
   const found=[...R.found].map(i=>R.causes[i].n);
   const row={day:SBDAY,complaint_id:cx.id,player:pid(),total,n_found:found.length,found,daily:!practice,wrong:[...new Set((R.wrong||[]).map(w=>String(w).trim().slice(0,48)).filter(Boolean))].slice(0,60)};
   if(RS.consent())Object.assign(row,researchFields(R));
+  ev('round_end',{complaint:cx.id,detail:{total,n_found:found.length,n_wrong:row.wrong.length,practice:!!practice}});
   if(DEV)window.__wnLastPayload=row;
   try{if(DRY)console.log('[wide-net dry run] scores payload',JSON.stringify(row));else await sb('scores',row)/* a repeat of the same complaint on the same day is refused by the unique key; that is fine */}catch(e){}
   return sb('rpc/round_stats2',{p_complaint:cx.id,p_day:practice?null:SBDAY,p_total:total,p_player:pid()},'return=representation')}
@@ -621,7 +633,7 @@ function cmpHTML(st,cx,R,practice,skip){const when=practice?'':' this set',what=
   const miss=Object.entries(st.caught||{}).filter(([n,k])=>!mine.has(n)&&!sk.has(n)&&k>=need).slice(0,3).map(([n,k])=>[R.causes.find(c=>c.n===n),k]).filter(x=>x[0]);
   const head=o>=3?'Most other players caught these, and you missed them':o===1?'The other player caught these, and you missed them':'Other players caught these, and you missed them';
   return `<p class="cmpn">${placeLine(st,0,what,when)}</p>${miss.length?`<div class="k" style="margin-top:8px">${head}</div><div class="causes cmpc">${miss.map(([c,k])=>`<button class="cz"><span class="nm"><span>${esc(c.n)}${c.cm?'<span class="star">★ can\'t miss</span>':''}</span><span class="tier">${k} of ${o}</span></span><span class="wy">${esc(c.why||'')}</span></button>`).join('')}</div>`:''}`}
-function feedbackBox(cx,R,cause){
+function feedbackBox(cx,R,cause){ev('feedback_open',{complaint:cx&&cx.id});
   const kinds=[['not_a_cause','Not a real cause'],['wrong_tier','Wrong tier or star'],['missing','A cause is missing'],['should_count','My answer should have counted'],['other','Something else']];
   const wrong=[...new Set((R.wrong||[]).filter(Boolean))].slice(-8);const defK=cause?'wrong_tier':wrong.length?'should_count':'missing';
   const d=document.createElement('div');d.className='fbov';d.innerHTML=`<div class="fbp" role="dialog" aria-modal="true" aria-labelledby="fbT"><h2 id="fbT">Did we miss something?</h2><p class="sub">${esc(cx.complaint)}. The person who writes the lists reads every note.</p>
@@ -814,7 +826,7 @@ function how(){
   ${RS.on()?`<p class="sub"><b>Research:</b> ${RS.consent()?'you are taking part.':'you are not taking part.'} <button class="btn ghost small" id="rsChange">Change</button></p>`:''}
   <div class="cta"><button class="btn" id="back">Back</button></div></section>`;$('#back').onclick=home;if($('#rsChange'))$('#rsChange').onclick=()=>researchCard(how,true);
 }
-function pick(mode){
+function pick(mode){ev(mode==='study'?'study_open':'practice_start');
   const items=(mode==='study'?released():practicePool()).sort((a,b)=>a.complaint.localeCompare(b.complaint));
   app.innerHTML=`<section class="panel"><h2>${mode==='study'?'Study a map':'Practice one complaint'}</h2>
   <p class="sub">${mode==='study'?'Browse the full differential for any complaint you have already fished. This set opens here after you play it.':'Retake any complaint from a set you have finished. One 2-minute round; it never counts toward your set score or rank.'}</p>
@@ -872,7 +884,7 @@ function round(){
   const kd=e=>{if(done||!document.getElementById('pvN')){document.removeEventListener('keydown',kd);return}if(e.key.length===1&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&/\S/.test(e.key)){e.preventDefault();document.removeEventListener('keydown',kd);G.first=e.key;fin()}else if(e.key==='Enter'&&performance.now()-t0>500){e.preventDefault();document.removeEventListener('keydown',kd);fin()}};document.addEventListener('keydown',kd);
 }
 function roundGo(){
-  const cx=G.list[G.i], R=prepRound(cx);G.R=R;if(RS.consent()){R.t0=performance.now();R.catches=[];R.typedMiss=[]}
+  const cx=G.list[G.i], R=prepRound(cx);G.R=R;ev('round_start',{complaint:cx.id,detail:{practice:!!G.practice,round:G.i+1}});if(RS.consent()){R.t0=performance.now();R.catches=[];R.typedMiss=[]}
   let left=SECS;const prior=runTotal();const multi=G.list.length>1;
   app.innerHTML=`<section class="panel round"><div class="rgrid">
     <div class="top"><div><div class="k">${multi?'Round '+(G.i+1)+' of '+G.list.length:'Practice'}</div><div class="complaint" style="margin-top:2px">${esc(cx.complaint)}</div><p class="sub">${esc(cx.stem)}</p></div>
@@ -1024,7 +1036,7 @@ function roundDone(){
     summary(finalizeRun()||store.get('daily:'+WK))};
   $('#next').onclick=go;$('#next2').onclick=go;
 }
-function summary(rec){
+function summary(rec){if(!rec.extra&&!store.get('evset:'+WK,false)){store.set('evset:'+WK,true);ev('set_done',{detail:{total:rec.rounds.reduce((a,r)=>a+r.total,0)}})}
   const tot=rec.rounds.reduce((a,r)=>a+r.total,0);
   const ratio=r=>{const cx=DATA.find(d=>d.id===r.id);return cx?r.total/corePts(prepRound(cx)):0};
   const coreOf=r=>r.core||(()=>{const cx=DATA.find(d=>d.id===r.id);return cx?corePts(prepRound(cx)):1})();const dayRank=RANKS[rankOf(tot)][1];const bty=rec.rounds.reduce((a,r)=>a+(r.bounties||0),0),fresh=rec.rounds.reduce((a,r)=>a+(r.fresh||0),0);
@@ -1044,7 +1056,7 @@ function summary(rec){
    <div class="list">${rows.map(o=>`<button data-id="${o.cx?o.cx.id:''}"><b>${esc(o.cx?o.cx.complaint:o.r.id)}</b><br><span class="rows">${cells(o.r)}</span><br><small class="k">${o.r.found.length} found, ${o.r.total} pts, ${'🐚'.repeat(ratio(o.r)>=1?3:ratio(o.r)>=.6?2:1)}</small></button>`).join('')}</div></section>`;
   countUp($('#big'),tot,1200);window.scrollTo(0,0);
   $('#home').onclick=goHome;
-  if(!rec.extra){$('#share').onclick=()=>{const share=mkShare();try{navigator.clipboard.writeText(share).then(()=>toast('Copied'),()=>toast(share))}catch(e){toast(share)}};
+  if(!rec.extra){$('#share').onclick=()=>{ev('share');const share=mkShare();try{navigator.clipboard.writeText(share).then(()=>toast('Copied'),()=>toast(share))}catch(e){toast(share)}};
     weekPlace(rec.rounds.map(r=>r.id),tot).then(st=>{const c=$('#dcmp');if(!c)return;const t=placeTag(st);let line;
       if(!t)line=`You're the first boat back to port this set. Open this screen again later to see where you finished.`;
       else{line=`${t.line} this set. Best <b>${st.top}</b>${st.others>1?`, average <b>${st.avg}</b>`:''}.`;fleet=t.top10?`🥇 Top 10 of ${t.N} this set`:st.above===0?`🏆 Top boat of ${t.N} this set`:`⚓ ${t.short} this set`;
@@ -1143,13 +1155,13 @@ function authBox(mode,after){
           const free=await sb('rpc/username_free',{p_username:u},'return=representation');if(free===false)throw new Error('That username is taken. Try another.');
           const j=await authFetch(SB+'/auth/v1/signup',{method:'POST',headers:{apikey:SBK,'Content-Type':'application/json'},body:JSON.stringify({email:e,password:p,data:{username:u,pid:pid()}})});
           if(!j.access_token){d.remove();toast('Almost there: check your email for a link to confirm the account, then sign in.');return}
-          saveSess(j,u);await pushState();d.remove();acctChip();toast('Account made. Your progress is saved to '+u+'.');if(RS.on()&&!RS.asked())researchCard(after||home);else(after||home)()}
+          saveSess(j,u);ev('account_made');await pushState();d.remove();acctChip();toast('Account made. Your progress is saved to '+u+'.');if(RS.on()&&!RS.asked())researchCard(after||home);else(after||home)()}
         else if(mode==='in'){if(!u||!p)throw new Error('Enter your username and password.');
           const j=await authFetch(SB+'/functions/v1/wn-login',{method:'POST',headers:{apikey:SBK,'Content-Type':'application/json'},body:JSON.stringify({username:u,password:p})});
-          saveSess(j,u.includes('@')?'':u);await pullState();d.remove();acctChip();toast('Signed in. Your progress is synced.');if(RS.on()&&!RS.asked())researchCard(after||home);else(after||home)()}
+          saveSess(j,u.includes('@')?'':u);ev('sign_in');await pullState();d.remove();acctChip();toast('Signed in. Your progress is synced.');if(RS.on()&&!RS.asked())researchCard(after||home);else(after||home)()}
         else{if(!/^\S+@\S+\.\S+$/.test(e))throw new Error('Enter the email on your account.');
           await authFetch(SB+'/auth/v1/recover?redirect_to='+encodeURIComponent(location.origin+location.pathname),{method:'POST',headers:{apikey:SBK,'Content-Type':'application/json'},body:JSON.stringify({email:e})});
-          d.remove();toast('If that email has an account, a reset link is on its way. Check your spam or junk folder too.')}
+          ev('reset_request');d.remove();toast('If that email has an account, a reset link is on its way. Check your spam or junk folder too.')}
       }catch(x){err(/rate limit/i.test(x.message)?'Too many tries. Wait a few minutes and try again.':/already registered|already been registered/i.test(x.message)?'That email already has an account. Sign in instead.':x.message);go.disabled=false}}};
   draw();document.body.appendChild(d);d.onclick=e=>{if(e.target===d)d.remove()};d.addEventListener('keydown',e=>{if(e.key==='Escape')d.remove()});setTimeout(()=>{const f=d.querySelector('input');if(f)f.focus()},50)}
 /* a password-reset link lands here with a one-time session in the URL hash */
@@ -1160,7 +1172,7 @@ function recoveryCheck(){const h=new URLSearchParams(location.hash.slice(1));if(
     try{await authFetch(SB+'/auth/v1/user',{method:'PUT',headers:{apikey:SBK,Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify({password:p})});
       saveSess({access_token:tok,refresh_token:h.get('refresh_token'),expires_in:+h.get('expires_in')||3600},'');await pullState();d.remove();acctChip();toast('Password saved. You are signed in.');home()}catch(e){x.hidden=false;x.textContent=e.message}}}
 
-document.getElementById('homeBtn').onclick=goHome;acctChip();recoveryCheck();document.getElementById('brandHome').onclick=goHome;
+ev('open',{detail:{prelaunch:PRELAUNCH,w:innerWidth}});document.getElementById('homeBtn').onclick=goHome;acctChip();recoveryCheck();document.getElementById('brandHome').onclick=goHome;
 /* the research agreement comes up the first time the app opens in a browser (his ask, Dec 3, 2026); a signed-in player whose account already has an answer is not asked */
 if(store.get('sess',null)){home();pullState().then(()=>{acctChip();if(RS.on()&&!RS.asked())researchCard(home)})}
 else if(RS.on()&&!RS.asked())researchCard(home);else home();
