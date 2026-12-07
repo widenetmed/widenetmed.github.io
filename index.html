@@ -615,6 +615,8 @@ async function sb(path,body,prefer){const r=await fetch(SB+'/rest/v1/'+path,{met
 async function compareRound(cx,R,total,practice){
   const found=[...R.found].map(i=>R.causes[i].n);
   const row={day:SBDAY,complaint_id:cx.id,player:pid(),total,n_found:found.length,found,daily:!practice,wrong:[...new Set((R.wrong||[]).map(w=>String(w).trim().slice(0,48)).filter(Boolean))].slice(0,60)};
+  /* his ask, Dec 7, 2026: track everything; these carry nothing personal, so every round sends them (content_version stays research-only: the insert policy refuses it without consent) */
+  Object.assign(row,{category_guesses:(R.classOnly||[]).slice(0,60).map(x=>String(x).slice(0,60)),trap_hits:[...(R.traps||[])].slice(0,30),catchup:!!CATCHUP,secs_left:R.secsLeft==null?null:R.secsLeft,round_no:R.roundNo||null});
   if(RS.consent())Object.assign(row,researchFields(R));
   ev('round_end',{complaint:cx.id,detail:{total,n_found:found.length,n_wrong:row.wrong.length,practice:!!practice}});
   if(DEV)window.__wnLastPayload=row;
@@ -667,7 +669,7 @@ const TODAYN=DAYN;let CATCHUP=0;
 function setSlot(n){DAYN=n;WK='w'+n;SBDAY=1000+n}
 function setDate(n){const wk=Math.floor((n-2)/3)+2,sl=(n-2)%3,d=new Date(2026,10,30+(wk-1)*7+[0,2,4][sl]);return d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}
 function missedSets(){const out=[];for(let n=2;n<TODAYN;n++)if(!store.get('daily:w'+n,null))out.push(n);return out}
-function startCatchup(n){CATCHUP=n;setSlot(n);startDaily()}
+function startCatchup(n){CATCHUP=n;setSlot(n);ev('catchup_start',{detail:{set:n,today:TODAYN}});startDaily()}
 function endCatchup(){if(CATCHUP){CATCHUP=0;setSlot(TODAYN)}}
 const PRELAUNCH=DAYN<2;
 const weekSet=w=>SCHED[(w-1)%SCHED.length].map(id=>DATA.find(d=>d.id===id)).filter(Boolean);
@@ -928,7 +930,7 @@ function roundGo(){
   const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
   clearInterval(window._wnTick);const tick=window._wnTick=setInterval(()=>{if(over||!document.getElementById('secs')){clearInterval(tick);return}left--;$('#secs').textContent=fmt(left);{const c2=$('#secs2');if(c2)c2.textContent=fmt(left)}$('#arc').setAttribute('stroke-dashoffset',String(175.93*(1-left/SECS)));H.time(left/SECS);if(left<=10)$('#ring').classList.add('low');if(left<=0)finish()},1000);
   let over=false,pending=null;
-  function finish(quiet){if(over)return;over=true;clearInterval(tick);q.disabled=true;
+  function finish(quiet){if(over)return;over=true;clearInterval(tick);R.secsLeft=Math.max(0,Math.round(left));R.roundNo=G.i+1;q.disabled=true;
     const missed=R.causes.filter((c,i)=>!R.found.has(i)&&(c.t===1||c.cm)&&!covered(R,c)).sort((x,y)=>(y.cm?1:0)-(x.cm?1:0)||x.t-y.t);
     let gone=false;const go2=()=>{if(gone||!document.getElementById('q'))return;gone=true;H.stop();window._wnLeave=null;roundDone()};if(!quiet){const sb=$('#stop');sb.textContent='Skip';sb.onclick=go2;q.blur();try{const sv=$('#haul svg'),rb=sv.getBoundingClientRect();if(rb.top<8||rb.bottom>innerHeight-8)window.scrollBy(0,rb.top-Math.max(8,(innerHeight-rb.height)/2))}catch(e){}H.end(missed,go2)}G.results.push({id:cx.id,found:[...R.found],wrong:R.wrong.slice(),score:scoreRound(R),core:corePts(R),bounties:H.bounties(),fresh:R.fresh||0,monster:H.monster(),tiers:[1,2,3].map(t=>[...R.found].filter(i=>R.causes[i].t===t).length),sharks:[...R.found].filter(i=>R.causes[i].cm).length,strongK:new Set([...R.found].filter(i=>R.causes[i].t>1).map(i=>R.causes[i].ki)).size,kHit:new Set([...R.found].map(i=>R.causes[i].ki)).size});
     if(!G.practice)store.set('run:'+WK,{results:G.results,peak:G.peak||0});const bs=store.get('best',{});bs[cx.id]=Math.max(bs[cx.id]||0,scoreRound(R).total);store.set('best',bs);const aw=store.get('away',{});aw[cx.id]=missed.slice(0,5).map(c=>c.n);store.set('away',aw)}
