@@ -565,7 +565,7 @@ function researchCard(next,again){
   const save=yes=>{store.set('research:anon',!store.get('sess',null));store.set('research:at',Date.now());store.set('research:consent',yes);if(!yes){try{localStorage.removeItem('widenet:research:level')}catch(e){}}};
   if(again){
     app.innerHTML=`<section class="panel"><h2>Research</h2>${note}
-     <label class="agree"><input type="checkbox" id="rsOk"${cur===true?' checked':''}><span>Use my anonymous game data for research</span></label>
+     <label class="agree"><input type="checkbox" id="rsOk"${cur===true?' checked':''}><span>I'm 18 or older; use my anonymous game data for research</span></label>
      <div class="cta"><button class="btn" id="rsGo">Save</button></div></section>`;
     $('#rsGo').onclick=()=>{save($('#rsOk').checked);next()};return}
   home();
@@ -581,9 +581,10 @@ function researchCard(next,again){
    </ul>
    <div class="wfoot">${note}
     <label class="agree"><input type="checkbox" id="wOk"><span>Sounds good, I understand</span></label>
-    <label class="agree"><input type="checkbox" id="rsOk"><span>Anonymous results may be used for research (optional)</span></label>
+    <label class="agree"><input type="checkbox" id="rsOk"><span>I'm 18 or older, and my anonymous results may be used for research (optional)</span></label>
     <div class="cta"><button class="btn" id="rsGo" disabled style="opacity:.5">Let's fish</button></div></div></div>`;
   document.body.appendChild(d);
+  /* Dec 7, 2026 (his yes, for the IRB): the research box also confirms age 18+; under-18 players still play, they just are not research rows. */
   /* his change, Dec 5, 2026: two boxes. "Sounds good, I understand" is the only one needed to fish; the research box is optional and is the consent */
   const ok=d.querySelector('#wOk'),rs=d.querySelector('#rsOk'),go=d.querySelector('#rsGo');ok.onchange=()=>{go.disabled=!ok.checked;go.style.opacity=ok.checked?'':'.5'};
   go.onclick=()=>{if(!ok.checked)return;save(rs.checked);ev('welcome',{detail:{research:rs.checked}});if(!rs.checked){d.remove();if(next!==home)next();return}
