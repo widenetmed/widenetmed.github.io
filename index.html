@@ -596,7 +596,9 @@ function researchCard(next,again){
 /* the extra fields, only ever added when consent is true */
 /* solo or group, asked on the cast button of every round for consenting players (his ask, Dec 3, 2026: ALG groups play together and would skew solo data); answer kept 4 hours so a resumed set still carries it */
 const groupNow=()=>{const x=store.get('research:group',null);return x&&Date.now()-x.t<4*3600e3?x.g:null};
-function researchFields(R){return {research_consent:true,group_play:groupNow(),training_level:RS.level(),uncredited:(R.typedMiss||[]).slice(0,200).map(x=>String(x).slice(0,200)),catch_times:(R.catches||[]).slice(0,400),content_version:CONTENT_VERSION}}
+/* his call, Dec 7, 2026: collect everything from everyone; research_consent records the tick, and research analyses use only research_consent = true.
+   Level and solo/group are asked only of research players, so they stay null for the rest. */
+function researchFields(R){const yes=!!RS.consent();return {research_consent:yes,group_play:yes?groupNow():null,training_level:yes?RS.level():null,uncredited:(R.typedMiss||[]).slice(0,200).map(x=>String(x).slice(0,200)),catch_times:(R.catches||[]).slice(0,400),content_version:CONTENT_VERSION}}
 /* shared scores and feedback (Supabase project wide-net; the publishable key only allows adding rows and reading totals) */
 const SB='https://cxooszmbqabouhlgtmmk.supabase.co',SBK='sb_publishable_rrvOvF_953x8g--mlIEYIw_dlRi9BUE';
 function pid(){let p=store.get('pid',null);if(!p){p=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,()=>(Math.random()*16|0).toString(16));store.set('pid',p)}return p}
@@ -617,7 +619,7 @@ async function compareRound(cx,R,total,practice){
   const row={day:SBDAY,complaint_id:cx.id,player:pid(),total,n_found:found.length,found,daily:!practice,wrong:[...new Set((R.wrong||[]).map(w=>String(w).trim().slice(0,48)).filter(Boolean))].slice(0,60)};
   /* his ask, Dec 7, 2026: track everything; these carry nothing personal, so every round sends them (content_version stays research-only: the insert policy refuses it without consent) */
   Object.assign(row,{category_guesses:(R.classOnly||[]).slice(0,60).map(x=>String(x).slice(0,60)),trap_hits:[...(R.traps||[])].slice(0,30),catchup:!!CATCHUP,secs_left:R.secsLeft==null?null:R.secsLeft,round_no:R.roundNo||null});
-  if(RS.consent())Object.assign(row,researchFields(R));
+  Object.assign(row,researchFields(R));
   ev('round_end',{complaint:cx.id,detail:{total,n_found:found.length,n_wrong:row.wrong.length,practice:!!practice}});
   if(DEV)window.__wnLastPayload=row;
   try{if(DRY)console.log('[wide-net dry run] scores payload',JSON.stringify(row));else await sb('scores',row)/* a repeat of the same complaint on the same day is refused by the unique key; that is fine */}catch(e){}
@@ -903,7 +905,7 @@ function round(){
   const kd=e=>{if(done||!document.getElementById('pvN')){document.removeEventListener('keydown',kd);return}if(e.key.length===1&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&/\S/.test(e.key)){e.preventDefault();document.removeEventListener('keydown',kd);G.first=e.key;fin()}else if(e.key==='Enter'&&performance.now()-t0>500){e.preventDefault();document.removeEventListener('keydown',kd);fin()}};document.addEventListener('keydown',kd);
 }
 function roundGo(){
-  const cx=G.list[G.i], R=prepRound(cx);G.R=R;ev('round_start',{complaint:cx.id,detail:{practice:!!G.practice,round:G.i+1}});if(RS.consent()){R.t0=performance.now();R.catches=[];R.typedMiss=[]}
+  const cx=G.list[G.i], R=prepRound(cx);G.R=R;ev('round_start',{complaint:cx.id,detail:{practice:!!G.practice,round:G.i+1}});R.t0=performance.now();R.catches=[];R.typedMiss=[];
   let left=SECS;const prior=runTotal();const multi=G.list.length>1;
   app.innerHTML=`<section class="panel round"><div class="rgrid">
     <div class="top"><div><div class="k">${multi?'Round '+(G.i+1)+' of '+G.list.length:'Practice'}</div><div class="complaint" style="margin-top:2px">${esc(cx.complaint)}</div><p class="sub">${esc(cx.stem)}</p></div>
