@@ -52,6 +52,7 @@ h2{font-size:22px}
 .homein h1{font-size:36px}
 .btn.small{font-size:14px;padding:7px 13px;border-radius:13px;box-shadow:0 4px 0 var(--line)}
 .cta.sec{margin-top:12px;gap:8px}
+.catchup{margin-top:14px;padding:10px 12px;border:2px dashed var(--line,#BFD9EE);border-radius:14px}.catchup .cta{margin-top:6px;gap:8px;flex-wrap:wrap}
 .statline{margin:14px 0 0;color:var(--muted);font-weight:700}.statline b{color:var(--ink);font-family:var(--display);font-size:17px}
 @media (prefers-reduced-motion:reduce){.hero .bobh{animation:none}}
 /* round: two columns on a laptop so the typing box sits beside the sea, never below the fold */
@@ -655,14 +656,23 @@ function feedbackBox(cx,R,cause){ev('feedback_open',{complaint:cx&&cx.id});
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),Math.max(2200,t.length*60))}
 /* sets drop Monday, Wednesday and Friday (his rule, Dec 4, 2026); week 1 (Nov 30) was a single weekly set.
    DAYN is the set number: Mon-Tue slot 0, Wed-Thu slot 1, Fri-Sun slot 2, local time. Storage keys keep the old 'w' prefix. */
-const now=new Date(), _dd=Math.round((new Date(now.getFullYear(),now.getMonth(),now.getDate())-new Date(2026,10,30))/864e5), _wk=Math.floor(_dd/7)+1, _dw=((_dd%7)+7)%7,
-  DSLOT=_dw<2?0:_dw<4?1:2, DAYN=_wk<=1?1:2+(_wk-2)*3+DSLOT, WK='w'+DAYN, SBDAY=1000+DAYN,
+let DAYN,WK,SBDAY;const now=new Date(), _dd=Math.round((new Date(now.getFullYear(),now.getMonth(),now.getDate())-new Date(2026,10,30))/864e5), _wk=Math.floor(_dd/7)+1, _dw=((_dd%7)+7)%7,
+  DSLOT=_dw<2?0:_dw<4?1:2,
   NEXTDROP=_wk<=1?'Monday':['Wednesday','Friday','Monday'][DSLOT];
 /* his call, Dec 6, 2026: nothing is playable before launch, Monday Dec 7 (set 2); set 1 was the testers' week */
+DAYN=_wk<=1?1:2+(_wk-2)*3+DSLOT;WK='w'+DAYN;SBDAY=1000+DAYN;
+/* catch-up (his rule, Dec 7, 2026): a set the player missed stays playable later. While one is being fished the set globals
+   point at that set, so it saves, posts and places exactly like the original; home() points them back at today. */
+const TODAYN=DAYN;let CATCHUP=0;
+function setSlot(n){DAYN=n;WK='w'+n;SBDAY=1000+n}
+function setDate(n){const wk=Math.floor((n-2)/3)+2,sl=(n-2)%3,d=new Date(2026,10,30+(wk-1)*7+[0,2,4][sl]);return d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}
+function missedSets(){const out=[];for(let n=2;n<TODAYN;n++)if(!store.get('daily:w'+n,null))out.push(n);return out}
+function startCatchup(n){CATCHUP=n;setSlot(n);startDaily()}
+function endCatchup(){if(CATCHUP){CATCHUP=0;setSlot(TODAYN)}}
 const PRELAUNCH=DAYN<2;
 const weekSet=w=>SCHED[(w-1)%SCHED.length].map(id=>DATA.find(d=>d.id===id)).filter(Boolean);
 /* complaints a player may study: past weeks, plus this set once it is finished, so nobody can read ahead */
-const released=()=>{const ids=new Set();for(let w=Math.max(1,DAYN-SCHED.length+1);w<DAYN;w++)SCHED[(w-1)%SCHED.length].forEach(i=>ids.add(i));if(store.get('daily:'+WK,null))SCHED[(DAYN-1)%SCHED.length].forEach(i=>ids.add(i));Object.keys(store.get('log',{})).forEach(i=>ids.add(i));return DATA.filter(d=>ids.has(d.id))};
+const released=()=>{const ids=new Set();for(let w=Math.max(1,TODAYN-SCHED.length+1);w<TODAYN;w++)if(w<2||store.get('daily:w'+w,null))SCHED[(w-1)%SCHED.length].forEach(i=>ids.add(i));if(store.get('daily:'+WK,null))SCHED[(DAYN-1)%SCHED.length].forEach(i=>ids.add(i));Object.keys(store.get('log',{})).forEach(i=>ids.add(i));return DATA.filter(d=>ids.has(d.id))};
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function shuffle(arr,rnd){const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 // normalize: case, accents, apostrophes, hyphens, punctuation, roman numerals after "type", plurals (same rule as build.py)
@@ -775,7 +785,7 @@ function boatScene(mode,o){o=o||{};const logN=Object.values(store.get('log',{}))
     ${fx}
     <g transform="translate(${BX} ${SEA}) scale(1.85)"><g class="bobs ${mode==='done'&&o.cheer?'cheer':''}"><g transform="translate(0 -2) scale(1.25)">${bt[2]}</g><g transform="translate(${off} -15) scale(1.3)">${pipSVG(o.peak||0,o.face||'normal')}</g></g></g>
     <g class="wv">${wave(SEA+6,'#47C1F0','',.9)}</g></svg>`}
-function home(){
+function home(){endCatchup();
   const st=store.get('wstats',{played:0,streak:0,best:0,last:0});
   const done=store.get('daily:'+WK,null);
   const logN=Object.values(store.get('log',{})).reduce((a,l)=>a+l.length,0),bt=boatFor(boatLevelFor(logN)),off=(CAPX[bt[0]]||0)*1.25;
@@ -794,12 +804,13 @@ function home(){
     <h1 style="margin-top:4px">Cast a wide net</h1>
     <p class="sub">A complaint appears. Type every cause you can think of before the clock runs out. Rare causes reel in more points, gold sharks are can't-miss diagnoses that could kill the patient if you skip them, and every class of disease you touch adds to your haul. Afterward you see the whole differential, organized the way it is taught.</p>
     ${PRELAUNCH?`<div class="cta"><button class="btn big" disabled style="opacity:.6;cursor:default">Opens Monday, December 7</button></div><p class="sub" style="font-weight:700">The first set goes live Monday at midnight. Come back then and start fishing!</p>`:`<div class="cta">${done?`<button class="btn big" id="seeDaily">This set's result</button>`:`<button class="btn big" id="daily">Play this set's three</button>`}</div>${done?`<p class="sub" style="font-weight:700">You've fished this set. The next one opens ${NEXTDROP}.</p>`:''}`}
+    ${!PRELAUNCH&&missedSets().length?`<div class="catchup"><div class="k">Missed a set? Catch up</div><div class="cta">${missedSets().slice(-9).reverse().map(n=>`<button class="btn ghost small" data-cu="${n}">${store.get('run:w'+n,null)?'Finish ':''}Set ${n} (${setDate(n)})</button>`).join('')}</div></div>`:''}
     <div class="cta sec">${!PRELAUNCH&&practicePool().length?'<button class="btn ghost small" id="practice">Practice</button>':''}${!PRELAUNCH&&released().length?'<button class="btn ghost small" id="study">Study past maps</button>':''}<button class="btn ghost small" id="clog">⚓ Captain's log</button><button class="btn ghost small" id="logb">Logbook</button><button class="btn ghost small" id="how">How scoring works</button></div>
     ${(()=>{const c=career();return c.played?ladderHTML(c,true):''})()}<p class="statline">${st.played?`<b>${st.played}</b> ${st.played===1?'set':'sets'} played, <b>${st.streak}</b>-set streak${st.streak>1?' 🔥':''}, best set <b>${st.best}</b> points. `:''}<b>${logN}</b> species in your logbook, fishing from a ${esc(bt[1].toLowerCase())}.</p>
     </div>
   </section>`;
   if(PRELAUNCH){}else if(done){$('#seeDaily').onclick=()=>summary(done)}else $('#daily').onclick=startDaily;
-  if($('#practice'))$('#practice').onclick=()=>pick('practice');if($('#study'))$('#study').onclick=()=>pick('study');$('#logb').onclick=logbook;$('#how').onclick=how;$('#clog').onclick=captainsLog;
+  app.querySelectorAll('[data-cu]').forEach(b=>b.onclick=()=>startCatchup(+b.dataset.cu));if($('#practice'))$('#practice').onclick=()=>pick('practice');if($('#study'))$('#study').onclick=()=>pick('study');$('#logb').onclick=logbook;$('#how').onclick=how;$('#clog').onclick=captainsLog;
 }
 function logbook(){const log=store.get('log',{});const items=released().sort((a,b)=>a.complaint.localeCompare(b.complaint));
   const tot=items.reduce((a,c)=>a+c.classes.reduce((s,k)=>s+k.causes.length,0),0),have=Object.values(log).reduce((a,l)=>a+l.length,0);
@@ -862,7 +873,7 @@ function finalizeRun(){if(!G||G.practice||store.get('daily:'+WK,null))return;
   const rounds=G.results.map(r=>({id:r.id,found:r.found,wrong:r.wrong,total:r.score.total,kHit:r.score.kHit,nK:r.score.nK,core:r.core,bounties:r.bounties,fresh:r.fresh,sharks:r.sharks,tiers:r.tiers}));
   const rec={day:DAYN,rounds,peak:G.peak||0};store.set('daily:'+WK,rec);store.set('run:'+WK,null);
   const st=store.get('wstats',{played:0,streak:0,best:0,last:0});const tot=rounds.reduce((a,r)=>a+r.total,0);
-  st.played++;st.streak=st.last===DAYN-1?st.streak+1:(st.last===DAYN?st.streak:1);st.last=DAYN;st.best=Math.max(st.best,tot);store.set('wstats',st);return rec}
+  st.played++;if(!CATCHUP){st.streak=st.last===DAYN-1?st.streak+1:(st.last===DAYN?st.streak:1);st.last=DAYN}st.best=Math.max(st.best,tot);store.set('wstats',st);return rec}
 /* Home from anywhere. Mid-round it asks first, then ends the round with what was caught (it still counts). */
 function goHome(){if(window._wnLeave&&!window._wnLeave())return;window._wnLeave=null;clearInterval(window._wnTick);
   if(G&&!G.practice&&G.results.length&&G.results.length>=G.list.length)finalizeRun();G=null;home();window.scrollTo(0,0)}
