@@ -628,19 +628,17 @@ async function compareRound(cx,R,total,practice){
   try{if(DRY)console.log('[wide-net dry run] scores payload',JSON.stringify(row));else await sb('scores',row)/* a repeat of the same complaint on the same day is refused by the unique key; that is fine */}catch(e){}
   return sb('rpc/round_stats2',{p_complaint:cx.id,p_day:practice?null:SBDAY,p_total:total,p_player:pid()},'return=representation')}
 /* plain-language place line; never a bare 0%, and no percent until there are 10 other players */
-function placeLine(st,total,what,when){const o=st.others,ab=st.above,be=st.below;
-  if(ab===0&&st.tied===0)return `Top score${when}: you out-fished all ${o===1?'<b>1</b> other player':'<b>'+o+'</b> other players'} on ${what}.`;
-  if(ab===0)return `Tied for the top score${when} on ${what}.`;
-  if(o<10){const place=ab+1;return `You're <b>${place}${['th','st','nd','rd'][(place%100>10&&place%100<14)?0:(place%10<4?place%10:0)]}</b> of <b>${o+1}</b> boats${when} on ${what}${be?`, ahead of ${be===1?'1 other':be+' others'}`:''}. Best <b>${st.top}</b>${o>1?`, average <b>${st.avg}</b>`:''}.`}
-  const pct=Math.round(100*be/o);return pct>=5?`You beat <b>${pct}%</b> of the <b>${o}</b> other players${when} on ${what}. Average <b>${st.avg}</b>, best <b>${st.top}</b>.`:`Most of the <b>${o}</b> other players out-fished you${when} on ${what}. Average <b>${st.avg}</b>, best <b>${st.top}</b>. The causes below are where they got ahead.`}
+function placeLine(st,total,what,when){const place=st.above+1,o=topOf(place,st.others+1);
+  if(st.above===0)return `${st.tied?'Tied for the top score':'Top score'}${when} on ${what}.`;
+  return `${o.line}${when} on ${what}. Average <b>${st.avg}</b>, best <b>${st.top}</b>.${o.short==='Still climbing'?' The causes below are where others got ahead.':''}`}
 function cmpHTML(st,cx,R,practice,skip){const when=practice?'':' this set',what=esc(cx.complaint.toLowerCase());
   if(!st)return `<p class="cmpn">Couldn't reach the other players right now. Your score is still saved on this device.</p>`;
   if(!st.others)return `<p class="cmpn">${practice?`Nobody has fished ${what} in a set yet, so there's no one to compare with.`:`You're the first to fish ${what} this set. Your score now counts for everyone who plays after you.`}</p>`;
   const mine=new Set([...R.found].map(i=>R.causes[i].n));const sk=new Set(skip||[]);const o=st.others;
   const need=o>=3?Math.max(2,Math.ceil(o*.5)):1;
   const miss=Object.entries(st.caught||{}).filter(([n,k])=>!mine.has(n)&&!sk.has(n)&&k>=need).slice(0,3).map(([n,k])=>[R.causes.find(c=>c.n===n),k]).filter(x=>x[0]);
-  const head=o>=3?'Most other players caught these, and you missed them':o===1?'The other player caught these, and you missed them':'Other players caught these, and you missed them';
-  return `<p class="cmpn">${placeLine(st,0,what,when)}</p>${miss.length?`<div class="k" style="margin-top:8px">${head}</div><div class="causes cmpc">${miss.map(([c,k])=>`<button class="cz"><span class="nm"><span>${esc(c.n)}${c.cm?'<span class="star">★ can\'t miss</span>':''}</span><span class="tier">${k} of ${o}</span></span><span class="wy">${esc(c.why||'')}</span></button>`).join('')}</div>`:''}`}
+  const head=o>=3?'Most other players caught these, and you missed them':'Other players caught these, and you missed them';
+  return `<p class="cmpn">${placeLine(st,0,what,when)}</p>${miss.length?`<div class="k" style="margin-top:8px">${head}</div><div class="causes cmpc">${miss.map(([c,k])=>`<button class="cz"><span class="nm"><span>${esc(c.n)}${c.cm?'<span class="star">★ can\'t miss</span>':''}</span></span><span class="wy">${esc(c.why||'')}</span></button>`).join('')}</div>`:''}`}
 function feedbackBox(cx,R,cause){ev('feedback_open',{complaint:cx&&cx.id});
   const kinds=[['not_a_cause','Not a real cause'],['wrong_tier','Wrong tier or star'],['missing','A cause is missing'],['should_count','My answer should have counted'],['other','Something else']];
   const wrong=[...new Set((R.wrong||[]).filter(Boolean))].slice(-8);const defK=cause?'wrong_tier':wrong.length?'should_count':'missing';
@@ -840,7 +838,7 @@ function how(){
    <li><b>Depth:</b> the three complaints run from easiest to hardest, so the Shallows is a warm-up and the Abyss is the toughest patient of the set. Each dive gets one to three shells, measured against that complaint's own common causes.</li>
    <li><b>Rank:</b> your rank is your running point total for the set, so it only climbs: ${RANKS.map(r=>r[1]+' '+r[0].toLocaleString()).join(', ')}. Captain Pip earns new gear as your rank climbs, and your boat upgrades as your logbook grows.</li>
    <li><b>How you compare:</b> after each round you see where your score placed among everyone who played that complaint this set, and which causes most of them caught that you missed. Players are anonymous.</li>
-   <li><b>Where you placed:</b> after each round of the set you see where your running total sits among everyone who has fished the same rounds this set. With 10 or fewer boats it shows your place; with more it shows Top 10, or Top 1, 5, 10, 25 or 50 percent.</li>
+   <li><b>Where you placed:</b> after each round of the set you see where your running total sits among everyone who has fished the same rounds this set. It shows Top boat, or Top 5, 10, 25, 50 or 75 percent.</li>
    <li><b>Captain's log and career rank:</b> every set you play earns sea miles (your points, plus 100 per set of streak up to 500, plus 200 for beating your best set). Miles climb a lifetime ladder from Deckhand to Legend of the deep that never goes down, with badges for sets played, streak, best set, species, gold sharks and Top 10 finishes.</li>
    <li><b>Accounts are optional.</b> Make one with a username and password to keep your progress safe and see it on any device. Your email is only used to reset your password.</li>
    <li><b>Did we miss something?</b> After each round, that button sends a note to the person who writes the lists: a cause that's missing, an answer that should have counted, or anything else.</li>
@@ -1083,7 +1081,7 @@ function summary(rec){if(!rec.extra&&!store.get('evset:'+WK,false)){store.set('e
   if(!rec.extra){$('#share').onclick=()=>{ev('share');const share=mkShare();try{navigator.clipboard.writeText(share).then(()=>toast('Copied'),()=>toast(share))}catch(e){toast(share)}};
     weekPlace(rec.rounds.map(r=>r.id),tot).then(st=>{const c=$('#dcmp');if(!c)return;const t=placeTag(st);let line;
       if(!t)line=`You're the first boat back to port this set. Open this screen again later to see where you finished.`;
-      else{line=`${t.line} this set. Best <b>${st.top}</b>${st.others>1?`, average <b>${st.avg}</b>`:''}.`;fleet=t.top10?`🥇 Top 10 of ${t.N} this set`:st.above===0?`🏆 Top boat of ${t.N} this set`:`⚓ ${t.short} this set`;
+      else{line=`${t.line} this set. Best <b>${st.top}</b>${st.others>1?`, average <b>${st.avg}</b>`:''}.`;fleet=st.above===0?`🏆 Top boat this set`:`⚓ ${t.short} this set`;
         if(!rec.extra&&rec.day===DAYN){const R2=store.get('daily:'+WK,null);if(R2){R2.place={short:t.short,place:t.place,N:t.N,top10:t.top10};store.set('daily:'+WK,R2)}}}
       c.innerHTML='<div class="k">How the fleet did this set</div><p class="cmpn">'+line+'</p>'}).catch(()=>{const c=$('#dcmp');if(c)c.innerHTML='<div class="k">How the fleet did this set</div><p class="cmpn">Couldn\'t reach the other players right now.</p>'})}
   app.querySelectorAll('.list button').forEach(b=>b.onclick=()=>{const cx=DATA.find(d=>d.id===b.dataset.id);if(!cx)return;const r=rec.rounds.find(x=>x.id===cx.id);const R=prepRound(cx);(r.found||[]).forEach(i=>{if(i<R.causes.length)R.found.add(i)});
@@ -1095,11 +1093,11 @@ function summary(rec){if(!rec.extra&&!store.get('evset:'+WK,false)){store.set('e
    this browser (logbook, weekly records, streak, best scores) is synced to the player's profile so it follows them to any
    device. Placement: where a running weekly total sits among everyone who has fished the same complaints this set. */
 const ordN=n=>n+(['th','st','nd','rd'][(n%100>10&&n%100<14)?0:(n%10<4?n%10:0)]);
-function placeTag(st){if(!st||!st.others)return null;const N=st.others+1,place=st.above+1;
-  if(N<=10)return {short:`${ordN(place)} of ${N}`,line:`${ordN(place)} of <b>${N}</b> boats`,place,N,top10:false};
-  if(place<=10)return {short:'Top 10',line:`<b>Top 10</b>: ${ordN(place)} of <b>${N}</b> boats`,place,N,top10:true};
-  const pct=100*place/N,b=[1,5,10,25,50].find(x=>pct<=x);
-  return b?{short:`Top ${b}%`,line:`<b>Top ${b}%</b>: ${ordN(place)} of <b>${N}</b> boats`,place,N,top10:false}:{short:`${ordN(place)} of ${N}`,line:`${ordN(place)} of <b>${N}</b> boats. The top half is within reach next set.`,place,N,top10:false}}
+/* his rule, Dec 9, 2026: rankings say "Top X" only and never how many people played */
+function topOf(place,N){if(place<=1)return {short:'Top boat',line:'<b>Top boat</b>'};const pct=100*place/N,b=[5,10,25,50,75].find(x=>pct<=x);
+  return b?{short:`Top ${b}%`,line:`<b>Top ${b}%</b>`}:{short:'Still climbing',line:'<b>Still climbing</b>'}}
+function placeTag(st){if(!st||!st.others)return null;const N=st.others+1,place=st.above+1,o=topOf(place,N);
+  return {short:o.short,line:o.line,place,N,top10:N>10&&place<=10}}
 const weekPlace=(ids,total)=>sb('rpc/week_stats',{p_day:SBDAY,p_ids:ids,p_total:total,p_player:pid()},'return=representation');
 
 /* career ladder: sea miles for every week played (points, a streak bonus, a personal-best bonus); never goes down */
@@ -1107,7 +1105,7 @@ const LADDER=[[0,'Deckhand','🪢'],[4500,'Angler','🎣'],[15000,'Bosun','⚓']
 function weekRecs(){const out=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^widenet:daily:w\d+$/.test(k)){const r=JSON.parse(localStorage.getItem(k));if(r&&r.rounds)out.push(r)}}}catch(e){}return out.sort((a,b)=>a.day-b.day)}
 function career(){const W=weekRecs();let miles=0,best=0,streak=0,longest=0,prev=-9,top10=0;const hist=[];
   W.forEach(r=>{const tot=r.rounds.reduce((a,x)=>a+x.total,0);streak=r.day===prev+1?streak+1:1;prev=r.day;longest=Math.max(longest,streak);
-    const sBonus=100*Math.min(streak-1,5),pb=best&&tot>best?200:0;miles+=tot+sBonus+pb;best=Math.max(best,tot);if(r.place&&r.place.top10)top10++;hist.push({day:r.day,tot,place:r.place&&r.place.short})});
+    const sBonus=100*Math.min(streak-1,5),pb=best&&tot>best?200:0;miles+=tot+sBonus+pb;best=Math.max(best,tot);if(r.place&&r.place.top10)top10++;hist.push({day:r.day,tot,place:r.place&&(r.place.place&&r.place.N?topOf(r.place.place,r.place.N).short:r.place.short)})});
   const cur=prev===DAYN||prev===DAYN-1?streak:0;let li=0;LADDER.forEach((l,i)=>{if(miles>=l[0])li=i});
   const log=store.get('log',{});let species=0,sharks=0;Object.entries(log).forEach(([id,names])=>{species+=names.length;const cx=DATA.find(d=>d.id===id);if(!cx)return;const cm=new Set(cx.classes.flatMap(k=>k.causes.filter(c=>c.cm).map(c=>c.n)));names.forEach(n=>{if(cm.has(n))sharks++})});
   return {miles:Math.round(miles),li,played:W.length,best,longest,cur,top10,species,sharks,hist}}
