@@ -52,6 +52,11 @@ h2{font-size:22px}
 .homein h1{font-size:36px}
 .btn.small{font-size:14px;padding:7px 13px;border-radius:13px;box-shadow:0 4px 0 var(--line)}
 .cta.sec{margin-top:12px;gap:8px}
+.calmo{margin:14px 0}.calg{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:6px}.cw{text-align:center;font-size:12px;opacity:.6}
+.cd{min-height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:10px;font-size:13px;opacity:.45}
+.cd.set{opacity:1;border:2px solid var(--line,#BFD9EE);background:#fff;cursor:pointer;font:inherit}.cd.set small{font-size:10px}
+.cd.set.done{background:#DCEEFF;border-color:#3B82C4}.cd.set.today{background:#FFF3C4;border-color:#D4A017}.cd.set.part{border-style:dashed;border-color:#3B82C4}
+.callg{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}.callg .cd{display:inline-block;min-height:14px;width:18px;height:14px;border-radius:4px}
 .catchup{margin-top:14px;padding:10px 12px;border:2px dashed var(--line,#BFD9EE);border-radius:14px}.catchup .cta{margin-top:6px;gap:8px;flex-wrap:wrap}
 .statline{margin:14px 0 0;color:var(--muted);font-weight:700}.statline b{color:var(--ink);font-family:var(--display);font-size:17px}
 @media (prefers-reduced-motion:reduce){.hero .bobh{animation:none}}
@@ -809,13 +814,13 @@ function home(){endCatchup();
     <h1 style="margin-top:4px">Cast a wide net</h1>
     <p class="sub">A complaint appears. Type every cause you can think of before the clock runs out. Rare causes reel in more points, gold sharks are can't-miss diagnoses that could kill the patient if you skip them, and every class of disease you touch adds to your haul. Afterward you see the whole differential, organized the way it is taught.</p>
     ${PRELAUNCH?`<div class="cta"><button class="btn big" disabled style="opacity:.6;cursor:default">Opens Monday, December 7</button></div><p class="sub" style="font-weight:700">The first set goes live Monday at midnight. Come back then and start fishing!</p>`:`<div class="cta">${done?`<button class="btn big" id="seeDaily">This set's result</button>`:`<button class="btn big" id="daily">Play this set's three</button>`}</div>${done?`<p class="sub" style="font-weight:700">You've fished this set. The next one opens ${NEXTDROP}.</p>`:''}`}
-    ${!PRELAUNCH&&missedSets().length?`<div class="catchup"><div class="k">Missed a set? Catch up</div><div class="cta">${missedSets().slice(-9).reverse().map(n=>`<button class="btn ghost small" data-cu="${n}">${store.get('run:w'+n,null)?'Finish ':''}Set ${n} (${setDate(n)})</button>`).join('')}</div></div>`:''}
+    ${!PRELAUNCH&&TODAYN>2?`<div class="catchup"><div class="k">Past sets${missedSets().length?`: ${missedSets().length} to catch up`:''}</div><div class="cta"><button class="btn ghost small" id="cal">📅 Pick a day and play it</button></div></div>`:''}
     <div class="cta sec">${!PRELAUNCH&&practicePool().length?'<button class="btn ghost small" id="practice">Practice</button>':''}${!PRELAUNCH&&released().length?'<button class="btn ghost small" id="study">Study past maps</button>':''}<button class="btn ghost small" id="clog">⚓ Captain's log</button><button class="btn ghost small" id="logb">Logbook</button><button class="btn ghost small" id="how">How scoring works</button></div>
     ${(()=>{const c=career();return c.played?ladderHTML(c,true):''})()}<p class="statline">${st.played?`<b>${st.played}</b> ${st.played===1?'set':'sets'} played, <b>${st.streak}</b>-set streak${st.streak>1?' 🔥':''}, best set <b>${st.best}</b> points. `:''}<b>${logN}</b> species in your logbook, fishing from a ${esc(bt[1].toLowerCase())}.</p>
     </div>
   </section>`;
   if(PRELAUNCH){}else if(done){$('#seeDaily').onclick=()=>summary(done)}else $('#daily').onclick=startDaily;
-  app.querySelectorAll('[data-cu]').forEach(b=>b.onclick=()=>startCatchup(+b.dataset.cu));if($('#practice'))$('#practice').onclick=()=>pick('practice');if($('#study'))$('#study').onclick=()=>pick('study');$('#logb').onclick=logbook;$('#how').onclick=how;$('#clog').onclick=captainsLog;
+  if($('#cal'))$('#cal').onclick=calendar;if($('#practice'))$('#practice').onclick=()=>pick('practice');if($('#study'))$('#study').onclick=()=>pick('study');$('#logb').onclick=logbook;$('#how').onclick=how;$('#clog').onclick=captainsLog;
 }
 function logbook(){const log=store.get('log',{});const items=released().sort((a,b)=>a.complaint.localeCompare(b.complaint));
   const tot=items.reduce((a,c)=>a+c.classes.reduce((s,k)=>s+k.causes.length,0),0),have=Object.values(log).reduce((a,l)=>a+l.length,0);
@@ -829,7 +834,7 @@ function how(){
   app.innerHTML=`<section class="panel"><h2>How scoring works</h2>
   <ul>
    <li><b>Three sets a week.</b> Every Monday, Wednesday and Friday a new set of three complaints opens. Each round is 2 minutes. You get one try at the set, and the three complaints are picked so they don't ask for the same answers.</li>
-   <li><b>Practice</b> opens once you finish a set: retake any complaint you have already fished, as often as you like. Practice rounds never count toward your set score, rank or streak.</li>
+   <li><b>Past sets</b>: pick any drop day on the calendar. A set you missed counts the first time; a set you already played replays as practice as often as you like. <b>Practice</b> retakes one complaint you have fished. Replays and practice never count toward your set score, rank or streak.</li>
    <li><b>Common cause</b> (small fish): ${PTS[1]} points. <b>Solid answer</b> (striped fish): ${PTS[2]}. <b>Niche but real</b> (deep-sea creature): ${PTS[3]}.</li>
    <li><b>Gold sharks 🦈 are can't-miss diagnoses</b>, the ones that could kill the patient if you skip them. Each is worth ${CM_BONUS} extra, so a common can't-miss cause scores as much as a niche one. Each net pocket shows how many can't-miss causes are still out there.</li>
    <li>Every answer you type shows a <b>✓</b> if it counted or an <b>✗</b> if it didn't.</li>
@@ -848,6 +853,21 @@ function how(){
   ${RS.on()?`<p class="sub"><b>Research:</b> ${RS.consent()?'you are taking part.':'you are not taking part.'} <button class="btn ghost small" id="rsChange">Change</button></p>`:''}
   <div class="cta"><button class="btn" id="back">Back</button></div></section>`;$('#back').onclick=home;if($('#rsChange'))$('#rsChange').onclick=()=>researchCard(how,true);
 }
+function setDay(n){const wk=Math.floor((n-2)/3)+2,sl=(n-2)%3;return new Date(2026,10,30+(wk-1)*7+[0,2,4][sl])}
+function setOfDate(d){for(let n=2;n<=TODAYN;n++){const x=setDay(n);if(x.getFullYear()===d.getFullYear()&&x.getMonth()===d.getMonth()&&x.getDate()===d.getDate())return n}return 0}
+function calendar(){const first=setDay(2),last=setDay(TODAYN);const months=[];for(let y=first.getFullYear(),m=first.getMonth();y<last.getFullYear()||(y===last.getFullYear()&&m<=last.getMonth());m++){if(m>11){m=0;y++}months.push([y,m])}
+  const cell=d=>{const n=setOfDate(d);if(!n)return `<div class="cd">${d.getDate()}</div>`;const rec=store.get('daily:w'+n,null),run=store.get('run:w'+n,null);
+    const st=n===TODAYN&&!rec?'today':rec?'done':run?'part':'miss';const tot=rec?rec.rounds.reduce((a,r)=>a+r.total,0):0;
+    return `<button class="cd set ${st}" data-set="${n}" title="Set ${n}"><b>${d.getDate()}</b><small>${st==='done'?tot.toLocaleString():st==='part'?'finish':st==='today'?'today':'play'}</small></button>`};
+  const grid=([y,m])=>{const d0=new Date(y,m,1),days=new Date(y,m+1,0).getDate();let h='';for(let i=0;i<d0.getDay();i++)h+='<div></div>';for(let i=1;i<=days;i++)h+=cell(new Date(y,m,i));
+    return `<div class="calmo"><div class="k">${d0.toLocaleDateString('en-US',{month:'long',year:'numeric'})}</div><div class="calg">${['S','M','T','W','T','F','S'].map(x=>`<div class="cw">${x}</div>`).join('')}${h}</div></div>`};
+  app.innerHTML=`<section class="panel"><h2>Pick a day</h2><p class="sub">A new set drops every Monday, Wednesday and Friday. Tap any drop day to fish its three rounds. A set you missed counts the first time you play it. A set you already played replays as practice, as many times as you like, and never changes your score or rank.</p>
+  <div class="callg"><span class="cd set miss"></span> Not played yet <span class="cd set done"></span> Played (your score) <span class="cd set today"></span> Today</div>
+  ${months.map(grid).join('')}<div class="cta"><button class="btn ghost" id="back">Back</button></div></section>`;
+  $('#back').onclick=home;app.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{const n=+b.dataset.set;
+    if(n===TODAYN&&!store.get('daily:w'+n,null))return startDaily();
+    if(!store.get('daily:w'+n,null))return startCatchup(n);
+    ev('practice_start',{detail:{replaySet:n}});play(SETORDER(n,weekSet(n)),true)});window.scrollTo(0,0)}
 function pick(mode){ev(mode==='study'?'study_open':'practice_start');
   const items=(mode==='study'?released():practicePool()).sort((a,b)=>a.complaint.localeCompare(b.complaint));
   app.innerHTML=`<section class="panel"><h2>${mode==='study'?'Study a map':'Practice one complaint'}</h2>
