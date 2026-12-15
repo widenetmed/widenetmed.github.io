@@ -560,7 +560,7 @@ const RESEARCH_MODE=true; /* turned on Dec 3, 2026 (his call) so consent and tra
 const DEV=false, CONTENT_VERSION='3564ccfa60d8';
 const QS=(()=>{try{return location.search}catch(e){return ''}})();
 const RESEARCH=RESEARCH_MODE||(DEV&&/[?&]research=1\b/.test(QS)), DRY=DEV&&/[?&]dry=1\b/.test(QS);
-const LEVELS=['Pre-med','M1','M2','M3','M4','Resident','Attending','Other health professional','Other'];
+const LEVELS=['Pre-med','M1','M2','M3','M4','Resident','Attending','Nursing student','Nurse','Other health professional','Other'];
 /* only two keys are kept on the device: the consent answer and the training level */
 const RS={on:()=>RESEARCH,asked:()=>store.get('research:consent',null)!==null,consent:()=>RESEARCH&&store.get('research:consent',null)===true,level:()=>store.get('research:level',null)};
 function researchCard(next,again){
