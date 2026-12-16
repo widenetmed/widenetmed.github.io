@@ -84,7 +84,7 @@ h2{font-size:22px}
 .bdg .bic{font-size:26px}.bdg b{font-size:1.3em}.bdg .stars{color:#E0A100;letter-spacing:1px}
 .wkbars{display:flex;gap:8px;align-items:flex-end;overflow-x:auto;padding:8px 2px}.wkb{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:44px}.wkb i{display:block;width:26px;background:#1E8FD0;border:2px solid var(--line);border-radius:8px 8px 4px 4px}.wkb small{font-size:11px;font-weight:700}
 .fbov input[type=email],.fbov input[type=password]{width:100%}
-.placeln{margin-top:8px;font-weight:700;text-align:center}
+.placeln{margin-top:8px;font-weight:700;text-align:center}.curve{margin:10px auto 2px;max-width:340px}.curve svg{width:100%;height:auto;display:block}.curve figcaption{font-size:12px;color:var(--ink2,#556);text-align:center;margin-top:2px}
 .fbov{position:fixed;inset:0;z-index:50;background:rgba(6,23,43,.6);display:grid;place-items:center;padding:16px}
 .fbp{background:var(--card);border:3px solid var(--line);border-radius:20px;padding:18px;width:min(520px,100%);max-height:92vh;overflow:auto;box-shadow:0 7px 0 rgba(0,0,0,.35)}
 .fbk,.fbw{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.fbk button,.fbw button{border:2px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font-weight:800;font-size:13.5px}.fbk button.on{background:var(--blue-d);color:#fff;border-color:var(--blue-d)}
@@ -631,11 +631,11 @@ async function compareRound(cx,R,total,practice){
   ev('round_end',{complaint:cx.id,detail:{total,n_found:found.length,n_wrong:row.wrong.length,practice:!!practice}});
   if(DEV)window.__wnLastPayload=row;
   try{if(DRY)console.log('[wide-net dry run] scores payload',JSON.stringify(row));else await sb('scores',row)/* a repeat of the same complaint on the same day is refused by the unique key; that is fine */}catch(e){}
-  return sb('rpc/round_stats2',{p_complaint:cx.id,p_day:practice?null:SBDAY,p_total:total,p_player:pid()},'return=representation')}
+  return sb('rpc/round_stats2',{p_complaint:cx.id,p_day:practice?null:SBDAY,p_total:total,p_player:pid()},'return=representation').then(st=>{if(st)st.mine=total;return st})}
 /* plain-language place line; never a bare 0%, and no percent until there are 10 other players */
 function placeLine(st,total,what,when){const place=st.above+1,o=topOf(place,st.others+1);
   if(st.above===0)return `${st.tied?'Tied for the top score':'Top score'}${when} on ${what}.`;
-  return `${o.line}${when} on ${what}. Average <b>${st.avg}</b>, best <b>${st.top}</b>.${o.short==='Still climbing'?' The causes below are where others got ahead.':''}`}
+  return `${o.line}${when} on ${what}. Average <b>${st.avg}</b>, best <b>${st.top}</b>.${o.short.startsWith('Bottom')?' The causes below are where others got ahead.':''}`}
 function cmpHTML(st,cx,R,practice,skip){const when=practice?'':' this set',what=esc(cx.complaint.toLowerCase());
   if(!st)return `<p class="cmpn">Couldn't reach the other players right now. Your score is still saved on this device.</p>`;
   if(!st.others)return `<p class="cmpn">${practice?`Nobody has fished ${what} in a set yet, so there's no one to compare with.`:`You're the first to fish ${what} this set. Your score now counts for everyone who plays after you.`}</p>`;
@@ -643,7 +643,7 @@ function cmpHTML(st,cx,R,practice,skip){const when=practice?'':' this set',what=
   const need=o>=3?Math.max(2,Math.ceil(o*.5)):1;
   const miss=Object.entries(st.caught||{}).filter(([n,k])=>!mine.has(n)&&!sk.has(n)&&k>=need).slice(0,3).map(([n,k])=>[R.causes.find(c=>c.n===n),k]).filter(x=>x[0]);
   const head=o>=3?'Most other players caught these, and you missed them':'Other players caught these, and you missed them';
-  return `<p class="cmpn">${placeLine(st,0,what,when)}</p>${miss.length?`<div class="k" style="margin-top:8px">${head}</div><div class="causes cmpc">${miss.map(([c,k])=>`<button class="cz"><span class="nm"><span>${esc(c.n)}${c.cm?'<span class="star">★ can\'t miss</span>':''}</span></span><span class="wy">${esc(c.why||'')}</span></button>`).join('')}</div>`:''}`}
+  return `<p class="cmpn">${placeLine(st,0,what,when)}</p>${curveSVG(st.curve,st.mine,' on '+what+when)}${miss.length?`<div class="k" style="margin-top:8px">${head}</div><div class="causes cmpc">${miss.map(([c,k])=>`<button class="cz"><span class="nm"><span>${esc(c.n)}${c.cm?'<span class="star">★ can\'t miss</span>':''}</span></span><span class="wy">${esc(c.why||'')}</span></button>`).join('')}</div>`:''}`}
 function feedbackBox(cx,R,cause){ev('feedback_open',{complaint:cx&&cx.id});
   const kinds=[['not_a_cause','Not a real cause'],['wrong_tier','Wrong tier or star'],['missing','A cause is missing'],['should_count','My answer should have counted'],['other','Something else']];
   const wrong=[...new Set((R.wrong||[]).filter(Boolean))].slice(-8);const defK=cause?'wrong_tier':wrong.length?'should_count':'missing';
@@ -849,7 +849,7 @@ function how(){
    <li><b>Depth:</b> the three complaints run from easiest to hardest, so the Shallows is a warm-up and the Abyss is the toughest patient of the set. Each dive gets one to three shells, measured against that complaint's own common causes.</li>
    <li><b>Rank:</b> your rank is your running point total for the set, so it only climbs: ${RANKS.map(r=>r[1]+' '+r[0].toLocaleString()).join(', ')}. Captain Pip earns new gear as your rank climbs, and your boat upgrades as your logbook grows.</li>
    <li><b>How you compare:</b> after each round you see where your score placed among everyone who played that complaint this set, and which causes most of them caught that you missed. Players are anonymous.</li>
-   <li><b>Where you placed:</b> after each round of the set you see where your running total sits among everyone who has fished the same rounds this set. It shows Top boat, or Top 5, 10, 25, 50 or 75 percent.</li>
+   <li><b>Where you placed:</b> after each round of the set you see where your running total sits among everyone who has fished the same rounds this set. It shows Top boat, Top 5, 10, 25 or 50 percent, or Bottom 50 or 25 percent, with a curve of everyone's scores and a gold line where yours sits.</li>
    <li><b>Captain's log and career rank:</b> every set you play earns sea miles (your points, plus 100 per set of streak up to 500, plus 200 for beating your best set). Miles climb a lifetime ladder from Deckhand to Legend of the deep that never goes down, with badges for sets played, streak, best set, species, gold sharks and Top 10 finishes.</li>
    <li><b>Accounts are optional.</b> Make one with a username and password to keep your progress safe and see it on any device. Your email is only used to reset your password.</li>
    <li><b>Did we miss something?</b> After each round, that button sends a note to the person who writes the lists: a cause that's missing, an answer that should have counted, or anything else.</li>
@@ -1110,7 +1110,7 @@ function summary(rec){if(!rec.extra&&!store.get('evset:'+WK,false)){store.set('e
       if(!t)line=`You're the first boat back to port this set. Open this screen again later to see where you finished.`;
       else{line=`${t.line} this set. Best <b>${st.top}</b>${st.others>1?`, average <b>${st.avg}</b>`:''}.`;fleet=st.above===0?`🏆 Top boat this set`:`⚓ ${t.short} this set`;
         if(!rec.extra&&rec.day===DAYN){const R2=store.get('daily:'+WK,null);if(R2){R2.place={short:t.short,place:t.place,N:t.N,top10:t.top10};store.set('daily:'+WK,R2)}}}
-      c.innerHTML='<div class="k">How the fleet did this set</div><p class="cmpn">'+line+'</p>'}).catch(()=>{const c=$('#dcmp');if(c)c.innerHTML='<div class="k">How the fleet did this set</div><p class="cmpn">Couldn\'t reach the other players right now.</p>'})}
+      c.innerHTML='<div class="k">How the fleet did this set</div><p class="cmpn">'+line+'</p>'+(t?curveSVG(st.curve,tot,' for this set'):'')}).catch(()=>{const c=$('#dcmp');if(c)c.innerHTML='<div class="k">How the fleet did this set</div><p class="cmpn">Couldn\'t reach the other players right now.</p>'})}
   app.querySelectorAll('.list button').forEach(b=>b.onclick=()=>{const cx=DATA.find(d=>d.id===b.dataset.id);if(!cx)return;const r=rec.rounds.find(x=>x.id===cx.id);const R=prepRound(cx);(r.found||[]).forEach(i=>{if(i<R.causes.length)R.found.add(i)});
     app.innerHTML=`<section class="panel"><div class="k">Your round</div><div class="complaint" style="margin-top:4px">${esc(cx.complaint)}</div><div class="cta"><button class="btn ghost" id="all">Show every reason</button><button class="btn ghost" id="back">Back</button></div>${legend()}<div class="map" id="map">${mapHTML(R)}</div></section>`;
     wireMap();$('#all').onclick=()=>$('#map').classList.toggle('showall');$('#back').onclick=()=>summary(rec)});
@@ -1121,8 +1121,19 @@ function summary(rec){if(!rec.extra&&!store.get('evset:'+WK,false)){store.set('e
    device. Placement: where a running weekly total sits among everyone who has fished the same complaints this set. */
 const ordN=n=>n+(['th','st','nd','rd'][(n%100>10&&n%100<14)?0:(n%10<4?n%10:0)]);
 /* his rule, Dec 9, 2026: rankings say "Top X" only and never how many people played */
-function topOf(place,N){if(place<=1)return {short:'Top boat',line:'<b>Top boat</b>'};const pct=100*place/N,b=[5,10,25,50,75].find(x=>pct<=x);
-  return b?{short:`Top ${b}%`,line:`<b>Top ${b}%</b>`}:{short:'Still climbing',line:'<b>Still climbing</b>'}}
+/* his rule, Dec 15, 2026: Top X% only in the top half; below the middle it says Bottom 50% or Bottom 25% */
+function topOf(place,N){if(place<=1)return {short:'Top boat',line:'<b>Top boat</b>'};const pct=100*place/N,b=[5,10,25,50].find(x=>pct<=x);
+  const t=b?`Top ${b}%`:pct<=75?'Bottom 50%':'Bottom 25%';return {short:t,line:`<b>${t}</b>`}}
+const OLDPLACE={'Top 75%':'Bottom 50%','Still climbing':'Bottom 25%'};
+/* smoothed score curve from the server (shape only, no count); you are the gold line, the blue fill is everyone you beat */
+function curveSVG(cv,total,label){if(!cv||!cv.y||!(cv.hi>cv.lo))return '';const W=300,H=84,y=cv.y,n=y.length-1,X=i=>4+(W-8)*i/n,Y=v=>H-16-(H-26)*v/100;
+  const pts=y.map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`);const line='M'+pts.join(' L');const area=`${line} L${X(n)},${H-16} L${X(0)},${H-16} Z`;
+  const fx=Math.max(4,Math.min(W-4,4+(W-8)*(total-cv.lo)/(cv.hi-cv.lo))),id='cv'+Math.random().toString(36).slice(2,8);
+  return `<figure class="curve"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Score curve for ${label}; your score is marked"><defs><clipPath id="${id}"><rect x="0" y="0" width="${fx}" height="${H}"/></clipPath></defs>
+  <path d="${area}" fill="#cfe0f5"/><path d="${area}" fill="#3a78c2" opacity=".55" clip-path="url(#${id})"/><path d="${line}" fill="none" stroke="#1f4f8a" stroke-width="2.5" stroke-linejoin="round"/>
+  <line x1="4" x2="${W-4}" y1="${H-16}" y2="${H-16}" stroke="#1f4f8a" stroke-width="1.5"/><line x1="${fx}" x2="${fx}" y1="6" y2="${H-16}" stroke="#d99a00" stroke-width="3.5"/>
+  <text x="${Math.min(W-22,Math.max(22,fx))}" y="${H-2}" text-anchor="middle" font-size="12" font-weight="800" fill="#8a5d00">You</text></svg>
+  <figcaption>Everyone's scores${label}. Shaded blue is the part of the curve you beat.</figcaption></figure>`}
 function placeTag(st){if(!st||!st.others)return null;const N=st.others+1,place=st.above+1,o=topOf(place,N);
   return {short:o.short,line:o.line,place,N,top10:N>10&&place<=10}}
 const weekPlace=(ids,total)=>sb('rpc/week_stats',{p_day:SBDAY,p_ids:ids,p_total:total,p_player:pid()},'return=representation');
@@ -1132,7 +1143,7 @@ const LADDER=[[0,'Deckhand','🪢'],[4500,'Angler','🎣'],[15000,'Bosun','⚓']
 function weekRecs(){const out=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^widenet:daily:w\d+$/.test(k)){const r=JSON.parse(localStorage.getItem(k));if(r&&r.rounds)out.push(r)}}}catch(e){}return out.sort((a,b)=>a.day-b.day)}
 function career(){const W=weekRecs();let miles=0,best=0,streak=0,longest=0,prev=-9,top10=0;const hist=[];
   W.forEach(r=>{const tot=r.rounds.reduce((a,x)=>a+x.total,0);streak=r.day===prev+1?streak+1:1;prev=r.day;longest=Math.max(longest,streak);
-    const sBonus=100*Math.min(streak-1,5),pb=best&&tot>best?200:0;miles+=tot+sBonus+pb;best=Math.max(best,tot);if(r.place&&r.place.top10)top10++;hist.push({day:r.day,tot,place:r.place&&(r.place.place&&r.place.N?topOf(r.place.place,r.place.N).short:r.place.short)})});
+    const sBonus=100*Math.min(streak-1,5),pb=best&&tot>best?200:0;miles+=tot+sBonus+pb;best=Math.max(best,tot);if(r.place&&r.place.top10)top10++;hist.push({day:r.day,tot,place:r.place&&(r.place.place&&r.place.N?topOf(r.place.place,r.place.N).short:(OLDPLACE[r.place.short]||r.place.short))})});
   const cur=prev===DAYN||prev===DAYN-1?streak:0;let li=0;LADDER.forEach((l,i)=>{if(miles>=l[0])li=i});
   const log=store.get('log',{});let species=0,sharks=0;Object.entries(log).forEach(([id,names])=>{species+=names.length;const cx=DATA.find(d=>d.id===id);if(!cx)return;const cm=new Set(cx.classes.flatMap(k=>k.causes.filter(c=>c.cm).map(c=>c.n)));names.forEach(n=>{if(cm.has(n))sharks++})});
   return {miles:Math.round(miles),li,played:W.length,best,longest,cur,top10,species,sharks,hist}}
